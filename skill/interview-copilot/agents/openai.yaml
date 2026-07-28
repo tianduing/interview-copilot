@@ -1,0 +1,4 @@
+interface:
+  display_name: "Interview Copilot"
+  short_description: "用知识地图、闭卷练习、面试追问和复习计划持续提升技术面试能力"
+  default_prompt: "Use $interview-copilot to train me on this interview topic and produce an importable learning record."

@@ -1,0 +1,42 @@
+name: Quality checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Use Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate application
+        run: npm run check
+
+      - name: Validate Interview Copilot Skill
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          text = Path("skill/interview-copilot/SKILL.md").read_text(encoding="utf-8")
+          assert text.startswith("---\nname: interview-copilot\n")
+          assert "description:" in text.split("---", 2)[1]
+          assert "<learning_record>" in text
+          print("Skill structure looks valid")
+          PY
+

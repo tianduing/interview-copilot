@@ -1,0 +1,15 @@
+services:
+  interview-copilot:
+    build: .
+    container_name: interview-copilot
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - interview-copilot-data:/app/data
+      - interview-copilot-backups:/app/backups
+
+volumes:
+  interview-copilot-data:
+  interview-copilot-backups:
+

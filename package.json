@@ -1,0 +1,38 @@
+{
+  "name": "interview-copilot",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Local-first interview learning dashboard with a persistent SQLite knowledge journal.",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n WEB,API -c cyan,magenta \"vite\" \"tsx watch server/index.ts\"",
+    "build": "tsc -b && vite build && tsc -p tsconfig.server.json",
+    "start": "node dist-server/server/index.js",
+    "lint": "oxlint src server",
+    "test": "tsx --test server/**/*.test.ts",
+    "check": "npm run lint && npm run test && npm run build",
+    "backup": "tsx server/backup-cli.ts"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "lucide-react": "^0.468.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.1",
+    "@types/node": "^24.13.2",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.3",
+    "concurrently": "^9.1.2",
+    "oxlint": "^1.71.0",
+    "tsx": "^4.19.2",
+    "typescript": "~6.0.2",
+    "vite": "^8.1.1"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}
