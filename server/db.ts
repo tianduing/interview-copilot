@@ -469,6 +469,55 @@ export class LearningDatabase {
     return true
   }
 
+  deleteTopic(id: string) {
+    const existing = this.db.prepare('SELECT id FROM topics WHERE id = ?').get(id)
+    if (!existing) return false
+    this.db.prepare('DELETE FROM topics WHERE id = ?').run(id)
+    this.createBackup()
+    return true
+  }
+
+  deleteSession(id: string) {
+    const session = this.db
+      .prepare(
+        `SELECT
+          topic_id AS topicId,
+          duration_minutes AS durationMinutes
+        FROM sessions
+        WHERE id = ?`,
+      )
+      .get(id) as { topicId: string; durationMinutes: number } | undefined
+    if (!session) return false
+
+    const attempts = this.db
+      .prepare('SELECT COUNT(*) AS count FROM attempts WHERE session_id = ?')
+      .get(id) as { count: number }
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      this.db.prepare('DELETE FROM sessions WHERE id = ?').run(id)
+      this.db
+        .prepare(
+          `UPDATE topics SET
+            total_minutes = MAX(0, total_minutes - ?),
+            question_count = MAX(0, question_count - ?),
+            updated_at = ?
+          WHERE id = ?`,
+        )
+        .run(
+          session.durationMinutes,
+          attempts.count,
+          new Date().toISOString(),
+          session.topicId,
+        )
+      this.db.exec('COMMIT')
+      this.createBackup()
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+    return true
+  }
+
   importSkillRecord(raw: unknown) {
     const record = skillRecordSchema.parse(raw)
     const existing = this.db

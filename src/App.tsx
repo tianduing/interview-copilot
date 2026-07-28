@@ -3,13 +3,15 @@ import {
   ArrowRight,
   BookOpen,
   BrainCircuit,
+  Bot,
   Check,
+  ChevronLeft,
   ChevronRight,
   CirclePlus,
-  Clipboard,
   CloudCog,
   Database,
   Download,
+  Flag,
   Flame,
   Gauge,
   GraduationCap,
@@ -18,21 +20,38 @@ import {
   Home,
   LibraryBig,
   LockKeyhole,
+  Lightbulb,
   Menu,
   MessageSquareText,
   RefreshCw,
+  RotateCcw,
   Search,
+  Send,
+  Settings2,
   ShieldCheck,
   Sparkles,
+  Swords,
   Target,
   TimerReset,
+  Trash2,
+  Trophy,
   Upload,
+  WandSparkles,
   X,
   Zap,
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api'
-import type { DashboardData, Health, Mode, Session, Topic } from './types'
+import type {
+  AIStatus,
+  Challenge,
+  DashboardData,
+  Evaluation,
+  Health,
+  Mode,
+  Session,
+  Topic,
+} from './types'
 
 type Page = 'today' | 'map' | 'practice' | 'logs' | 'safety'
 
@@ -250,12 +269,12 @@ function App() {
         active={page}
         open={menuOpen}
         onNavigate={navigate}
-        onImport={() => setRecordModal(true)}
+        onStart={() => navigate('practice')}
       />
       <main className="main-panel">
         <MobileHeader
           onMenu={() => setMenuOpen((current) => !current)}
-          onImport={() => setRecordModal(true)}
+          onStart={() => navigate('practice')}
         />
         {page === 'today' && (
           <TodayPage
@@ -273,14 +292,40 @@ function App() {
               setToast(`${topic.name} 已更新为 Lv${mastery}`)
               await refresh()
             }}
+            onDelete={async (topic) => {
+              if (!window.confirm(`删除「${topic.name}」及其全部学习记录？此操作不可撤销。`)) return
+              await api.deleteTopic(topic.id)
+              setToast(`${topic.name} 已删除`)
+              await refresh()
+            }}
           />
         )}
         {page === 'practice' && (
-          <PracticePage topics={data.topics} onImport={() => setRecordModal(true)} setToast={setToast} />
+          <PracticePage
+            topics={data.topics}
+            onFinished={refresh}
+            onNavigate={navigate}
+            setToast={setToast}
+          />
         )}
-        {page === 'logs' && <LogsPage sessions={sessions} />}
+        {page === 'logs' && (
+          <LogsPage
+            sessions={sessions}
+            onDelete={async (session) => {
+              if (!window.confirm(`删除「${session.topicName}」这次学习记录？`)) return
+              await api.deleteSession(session.id)
+              setToast('学习记录已删除')
+              await refresh()
+            }}
+          />
+        )}
         {page === 'safety' && (
-          <SafetyPage health={health} refresh={refresh} setToast={setToast} />
+          <SafetyPage
+            health={health}
+            refresh={refresh}
+            setToast={setToast}
+            onImport={() => setRecordModal(true)}
+          />
         )}
       </main>
 
@@ -318,17 +363,17 @@ function Sidebar({
   active,
   open,
   onNavigate,
-  onImport,
+  onStart,
 }: {
   active: Page
   open: boolean
   onNavigate: (page: Page) => void
-  onImport: () => void
+  onStart: () => void
 }) {
   const items: Array<{ id: Page; label: string; icon: React.ReactNode }> = [
     { id: 'today', label: '今日学习', icon: <Home size={19} /> },
     { id: 'map', label: '知识地图', icon: <LibraryBig size={19} /> },
-    { id: 'practice', label: '面试训练', icon: <MessageSquareText size={19} /> },
+    { id: 'practice', label: 'AI 闯关', icon: <Swords size={19} /> },
     { id: 'logs', label: '学习日志', icon: <History size={19} /> },
   ]
   return (
@@ -373,8 +418,8 @@ function Sidebar({
               <small>数据库与备份均在此电脑</small>
             </div>
           </div>
-          <button className="sidebar-action" onClick={onImport}>
-            <Sparkles size={17} /> 导入今日结算
+          <button className="sidebar-action" onClick={onStart}>
+            <Swords size={17} /> 开始 AI 闯关
           </button>
         </div>
       </aside>
@@ -382,12 +427,12 @@ function Sidebar({
   )
 }
 
-function MobileHeader({ onMenu, onImport }: { onMenu: () => void; onImport: () => void }) {
+function MobileHeader({ onMenu, onStart }: { onMenu: () => void; onStart: () => void }) {
   return (
     <header className="mobile-header">
       <button className="icon-button" onClick={onMenu} aria-label="打开导航"><Menu /></button>
       <div className="mini-brand"><span>砺</span><strong>砺答</strong></div>
-      <button className="icon-button accent" onClick={onImport} aria-label="导入学习结算"><CirclePlus /></button>
+      <button className="icon-button accent mobile-start" onClick={onStart} aria-label="开始 AI 闯关"><Swords size={17} /><span>闯关</span></button>
     </header>
   )
 }
@@ -417,9 +462,14 @@ function TodayPage({
           <h1>把不会，练成会。</h1>
           <p>今天只做三件高回报的事，完成一次真实的能力升级。</p>
         </div>
-        <button className="primary-button" onClick={onImport}>
-          <Sparkles size={17} /> 导入学习结算
-        </button>
+        <div className="page-actions">
+          <button className="ghost-button" onClick={onImport}>
+            <Upload size={16} /> 导入旧结算
+          </button>
+          <button className="primary-button start-button" onClick={() => onNavigate('practice')}>
+            <Swords size={18} /> 开始 AI 闯关
+          </button>
+        </div>
       </header>
 
       <section className="hero-grid">
@@ -561,10 +611,12 @@ function MapPage({
   topics,
   onAdd,
   onUpdate,
+  onDelete,
 }: {
   topics: Topic[]
   onAdd: () => void
   onUpdate: (topic: Topic, mastery: number) => Promise<void>
+  onDelete: (topic: Topic) => Promise<void>
 }) {
   const [query, setQuery] = useState('')
   const [selectedModule, setSelectedModule] = useState('全部')
@@ -631,6 +683,15 @@ function MapPage({
                     >
                       {[0, 1, 2, 3, 4, 5].map((level) => <option value={level} key={level}>Lv{level}</option>)}
                     </select>
+                    <button
+                      className="row-delete"
+                      onClick={() => void onDelete(topic)}
+                      aria-label={`删除 ${topic.name}`}
+                      title="删除知识点"
+                    >
+                      <Trash2 size={14} />
+                      <span>删除</span>
+                    </button>
                   </div>
                 ))}
               </div>
@@ -644,85 +705,398 @@ function MapPage({
 
 function PracticePage({
   topics,
-  onImport,
+  onFinished,
+  onNavigate,
   setToast,
 }: {
   topics: Topic[]
-  onImport: () => void
+  onFinished: () => Promise<void>
+  onNavigate: (page: Page) => void
   setToast: (message: string) => void
 }) {
-  const [topicId, setTopicId] = useState(topics[0]?.id || '')
-  const [mode, setMode] = useState<Mode>('interview')
-  const topic = topics.find((item) => item.id === topicId)
-  const prompt = topic
-    ? `使用 $interview-copilot，以${modeLabels[mode]}模式训练我「${topic.module} / ${topic.name}」。先不要给答案；一次只问一个问题，根据我的回答继续追问。结束后输出可导入砺答网页的 <learning_record> JSON。`
-    : ''
-  const copyPrompt = async () => {
-    await navigator.clipboard.writeText(prompt)
-    setToast('训练提示词已复制')
+  const [stage, setStage] = useState<'setup' | 'loading' | 'challenge' | 'complete'>('setup')
+  const [goal, setGoal] = useState('')
+  const [module, setModule] = useState('自定义主题')
+  const [difficulty, setDifficulty] = useState<'beginner' | 'interview' | 'deep'>('interview')
+  const [questionCount, setQuestionCount] = useState(5)
+  const [challenge, setChallenge] = useState<Challenge | null>(null)
+  const [currentIndex, setCurrentIndex] = useState(0)
+  const [answer, setAnswer] = useState('')
+  const [answers, setAnswers] = useState<string[]>([])
+  const [evaluations, setEvaluations] = useState<Evaluation[]>([])
+  const [evaluation, setEvaluation] = useState<Evaluation | null>(null)
+  const [showHint, setShowHint] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [aiStatus, setAiStatus] = useState<AIStatus | null>(null)
+  const [showConfig, setShowConfig] = useState(false)
+  const [baseUrl, setBaseUrl] = useState('https://api.openai.com/v1')
+  const [apiKey, setApiKey] = useState('')
+  const [model, setModel] = useState('gpt-5-mini')
+  const [startedAt, setStartedAt] = useState(Date.now())
+  const [result, setResult] = useState<{ average: number; xp: number; masteryBefore: number; masteryAfter: number } | null>(null)
+
+  useEffect(() => {
+    api.aiStatus().then((status) => {
+      setAiStatus(status)
+      setBaseUrl(status.baseUrl)
+      setModel(status.model)
+    }).catch(() => undefined)
+  }, [])
+
+  const selectTopic = (topic: Topic) => {
+    setGoal(topic.name)
+    setModule(topic.module)
+  }
+
+  const startChallenge = async () => {
+    try {
+      setStage('loading')
+      setError('')
+      setStartedAt(Date.now())
+      const generated = await api.generateChallenge({
+        topic: goal.trim(),
+        module,
+        difficulty,
+        questionCount,
+      })
+      setChallenge(generated)
+      setCurrentIndex(0)
+      setAnswers([])
+      setEvaluations([])
+      setEvaluation(null)
+      setAnswer('')
+      setShowHint(false)
+      setStage('challenge')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '暂时无法生成闯关题')
+      setStage('setup')
+    }
+  }
+
+  const submitAnswer = async () => {
+    if (!challenge || !answer.trim()) return
+    const question = challenge.questions[currentIndex]
+    try {
+      setBusy(true)
+      setError('')
+      const checked = await api.evaluateAnswer({
+        topic: challenge.topic,
+        module: challenge.module,
+        difficulty,
+        question: question.question,
+        goal: question.goal,
+        expectedPoints: question.expectedPoints,
+        answer: answer.trim(),
+      })
+      setAnswers((current) => [...current, answer.trim()])
+      setEvaluations((current) => [...current, checked])
+      setEvaluation(checked)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '暂时无法评价回答')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const nextQuestion = () => {
+    setCurrentIndex((current) => current + 1)
+    setAnswer('')
+    setEvaluation(null)
+    setShowHint(false)
+    setError('')
+  }
+
+  const finishChallenge = async () => {
+    if (!challenge || !evaluations.length) return
+    try {
+      setBusy(true)
+      const average = Math.round(
+        evaluations.reduce((sum, item) => sum + item.score, 0) / evaluations.length,
+      )
+      const existingTopic = topics.find(
+        (topic) => topic.name.toLowerCase() === challenge.topic.toLowerCase(),
+      )
+      const masteryBefore = existingTopic?.mastery ?? 0
+      const masteryAfter =
+        average >= 85
+          ? Math.min(5, masteryBefore + 1)
+          : average >= 70
+            ? Math.max(masteryBefore, 2)
+            : masteryBefore
+      const durationMinutes = Math.max(5, Math.round((Date.now() - startedAt) / 60_000))
+      const uniqueStrengths = [...new Set(evaluations.flatMap((item) => item.strengths))].slice(0, 5)
+      const uniqueGaps = [...new Set(evaluations.flatMap((item) => item.gaps))].slice(0, 5)
+      const lastQuestion = challenge.questions[evaluations.length - 1]
+      const lastEvaluation = evaluations[evaluations.length - 1]
+      const saved = await api.importSkillRecord({
+        version: '1.0',
+        date: new Date().toISOString().slice(0, 10),
+        mode: 'interview',
+        topic: {
+          name: challenge.topic,
+          module: challenge.module,
+          importance: difficulty === 'deep' ? 5 : difficulty === 'interview' ? 4 : 3,
+          masteryBefore,
+          masteryAfter,
+        },
+        session: {
+          durationMinutes,
+          summary: `完成 ${evaluations.length} 关挑战，平均得分 ${average}。`,
+          mastered: uniqueStrengths,
+          weakPoints: uniqueGaps,
+          nextTopic: lastEvaluation.followUp || `${challenge.topic} 复习`,
+        },
+        attempt: {
+          question: lastQuestion.question,
+          answer: answers[answers.length - 1],
+          feedback: lastEvaluation.verdict,
+          scores: {
+            accuracy: average,
+            structure: average,
+            engineering: average,
+            tradeoff: average,
+            credibility: average,
+            clarity: average,
+          },
+        },
+      })
+      setResult({ average, xp: saved.xp, masteryBefore, masteryAfter })
+      await onFinished()
+      setStage('complete')
+      setToast(`闯关完成，获得 ${saved.xp} XP`)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '结算失败，请重试')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const restart = () => {
+    setStage('setup')
+    setChallenge(null)
+    setResult(null)
+    setAnswer('')
+    setEvaluation(null)
+    setAnswers([])
+    setEvaluations([])
+  }
+
+  const saveConfig = async () => {
+    try {
+      setBusy(true)
+      const status = await api.saveAIConfig({ baseUrl, apiKey, model })
+      setAiStatus(status)
+      setApiKey('')
+      setShowConfig(false)
+      setToast('AI 已连接，下一轮将使用个性化出题')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'AI 配置保存失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (stage === 'loading') {
+    return (
+      <div className="page challenge-loading">
+        <div className="quest-loader">
+          <span><WandSparkles /></span>
+          <div className="loader-rings"><i /><i /><i /></div>
+        </div>
+        <p className="eyebrow">AI QUEST FORGE</p>
+        <h1>正在锻造你的关卡...</h1>
+        <p>根据“{goal}”从基础概念一路排到工程追问。</p>
+      </div>
+    )
+  }
+
+  if (stage === 'complete' && result && challenge) {
+    return (
+      <div className="page challenge-complete">
+        <section className="victory-card">
+          <div className="victory-burst"><Trophy /></div>
+          <p className="eyebrow">QUEST COMPLETE</p>
+          <h1>通关了，进步已落盘。</h1>
+          <p>{challenge.title}</p>
+          <div className="victory-stats">
+            <div><strong>{result.average}</strong><small>平均得分</small></div>
+            <div><strong>+{result.xp}</strong><small>能力值</small></div>
+            <div><strong>Lv{result.masteryBefore} → Lv{result.masteryAfter}</strong><small>掌握度</small></div>
+          </div>
+          <div className="victory-actions">
+            <button className="ghost-button" onClick={() => onNavigate('logs')}><History size={17} /> 查看学习日志</button>
+            <button className="primary-button" onClick={restart}><RotateCcw size={17} /> 再闯一轮</button>
+          </div>
+        </section>
+      </div>
+    )
+  }
+
+  if (stage === 'challenge' && challenge) {
+    const question = challenge.questions[currentIndex]
+    const isLast = currentIndex === challenge.questions.length - 1
+    const progress = ((currentIndex + (evaluation ? 1 : 0)) / challenge.questions.length) * 100
+    return (
+      <div className="page quest-page">
+        <header className="quest-header">
+          <button className="ghost-button" onClick={restart}><ChevronLeft size={16} /> 退出闯关</button>
+          <div>
+            <p className="eyebrow">{challenge.source === 'ai' ? 'AI 个性关卡' : '本地基础关卡'}</p>
+            <h1>{challenge.title}</h1>
+          </div>
+          <span className="quest-counter">{currentIndex + 1} / {challenge.questions.length}</span>
+        </header>
+        <div className="quest-progress"><i style={{ width: `${progress}%` }} /></div>
+        <div className="quest-track">
+          {challenge.questions.map((item, index) => (
+            <span key={item.id} className={index < currentIndex || (index === currentIndex && evaluation) ? 'done' : index === currentIndex ? 'active' : ''}>
+              {index < currentIndex || (index === currentIndex && evaluation) ? <Check size={13} /> : index + 1}
+            </span>
+          ))}
+        </div>
+        <section className="quest-grid">
+          <article className="question-card">
+            <div className="question-meta"><span><Flag size={15} /> 第 {currentIndex + 1} 关</span><small>{question.goal}</small></div>
+            <h2>{question.question}</h2>
+            <button className="hint-toggle" onClick={() => setShowHint((current) => !current)}>
+              <Lightbulb size={16} /> {showHint ? '收起提示' : '卡住了？给我一点提示'}
+            </button>
+            {showHint && <div className="hint-box">{question.hint}</div>}
+            <label className="answer-box">
+              <span>你的回答</span>
+              <textarea
+                value={answer}
+                onChange={(event) => setAnswer(event.target.value)}
+                disabled={Boolean(evaluation)}
+                placeholder="先独立作答。可以按“结论 → 原因 → 机制 → 工程例子 → 权衡”组织..."
+              />
+              <small>{answer.length} 字</small>
+            </label>
+            {error && <p className="form-error">{error}</p>}
+            {!evaluation ? (
+              <button className="primary-button quest-submit" disabled={!answer.trim() || busy} onClick={() => void submitAnswer()}>
+                <Send size={17} /> {busy ? 'AI 正在阅卷...' : '提交本关答案'}
+              </button>
+            ) : (
+              <button
+                className="primary-button quest-submit"
+                disabled={busy}
+                onClick={() => isLast ? void finishChallenge() : nextQuestion()}
+              >
+                {isLast ? <Trophy size={17} /> : <ChevronRight size={17} />}
+                {busy ? '正在结算...' : isLast ? '完成闯关并自动结算' : '进入下一关'}
+              </button>
+            )}
+          </article>
+          <aside className="coach-panel">
+            {!evaluation ? (
+              <div className="coach-waiting">
+                <span><Bot /></span>
+                <h3>AI 面试官在等你</h3>
+                <p>提交后会从准确性、结构和工程深度三个角度即时反馈。</p>
+                <div className="coach-rule"><Check size={14} /> 不会因为写得长就虚高评分</div>
+                <div className="coach-rule"><Check size={14} /> 自动记录弱点并安排复习</div>
+              </div>
+            ) : (
+              <div className="evaluation-panel">
+                <div className="score-seal"><strong>{Math.round(evaluation.score)}</strong><small>本关得分</small></div>
+                <h3>{evaluation.verdict}</h3>
+                {evaluation.strengths.length > 0 && <div className="feedback-group good"><span>答对了</span>{evaluation.strengths.map((item) => <p key={item}><Check size={13} />{item}</p>)}</div>}
+                {evaluation.gaps.length > 0 && <div className="feedback-group gap"><span>还差一点</span>{evaluation.gaps.map((item) => <p key={item}><Target size={13} />{item}</p>)}</div>}
+                <details><summary>查看更好的回答</summary><p>{evaluation.betterAnswer}</p></details>
+              </div>
+            )}
+          </aside>
+        </section>
+      </div>
+    )
   }
 
   return (
     <div className="page">
-      <header className="page-heading">
+      <header className="page-heading challenge-heading">
         <div>
-          <p className="eyebrow">INTERVIEW STUDIO</p>
-          <h1>把知识说出口。</h1>
-          <p>先作答，再得到反馈。这里训练的是可迁移的表达能力。</p>
+          <p className="eyebrow">AI QUEST MODE</p>
+          <h1>今天，想攻克什么？</h1>
+          <p>输入一个主题，AI 会自动把它拆成由浅入深的闯关题。</p>
         </div>
+        <span className={`ai-status-pill ${aiStatus?.configured ? 'online' : ''}`}>
+          <Bot size={15} /> {aiStatus?.configured ? `AI 已连接 · ${aiStatus.model}` : '本地模式可直接开始'}
+        </span>
       </header>
-      <section className="studio-grid">
-        <article className="studio-control">
-          <div className="studio-step"><span>01</span><div><h2>选择训练目标</h2><p>一次只练透一个知识点。</p></div></div>
-          <label>
-            <span>知识点</span>
-            <select value={topicId} onChange={(event) => setTopicId(event.target.value)}>
-              {topics.map((item) => <option key={item.id} value={item.id}>{item.module} / {item.name}</option>)}
-            </select>
+      <section className="challenge-setup-grid">
+        <article className="challenge-builder">
+          <div className="builder-number">01</div>
+          <h2>写下你的学习目标</h2>
+          <p>可以是一个知识点，也可以是一整段你想补齐的能力。</p>
+          <label className="goal-input">
+            <WandSparkles size={20} />
+            <textarea
+              autoFocus
+              value={goal}
+              onChange={(event) => setGoal(event.target.value)}
+              placeholder="例如：我想搞懂 RAG 中为什么需要 Reranker，以及工程上如何评估..."
+            />
           </label>
-          <div className="mode-picker">
-            {(Object.keys(modeLabels) as Mode[]).map((item) => (
-              <button key={item} className={mode === item ? 'active' : ''} onClick={() => setMode(item)}>
-                {item === 'learn' && <BookOpen />}
-                {item === 'recall' && <BrainCircuit />}
-                {item === 'interview' && <MessageSquareText />}
-                {item === 'review' && <TimerReset />}
-                <strong>{modeLabels[item]}</strong>
-                <small>{item === 'learn' ? '建立理解' : item === 'recall' ? '主动回忆' : item === 'interview' ? '追问表达' : '加固记忆'}</small>
-              </button>
+          <div className="topic-suggestions">
+            <span>从知识地图选择：</span>
+            {topics.slice().sort((a, b) => a.mastery - b.mastery).slice(0, 6).map((topic) => (
+              <button key={topic.id} onClick={() => selectTopic(topic)}>{topic.name}<small>Lv{topic.mastery}</small></button>
             ))}
           </div>
-          <div className="prompt-box">
-            <div><span><Clipboard size={16} /> 教练提示词</span><button onClick={copyPrompt}>复制</button></div>
-            <p>{prompt}</p>
-          </div>
-          <button className="primary-button wide" onClick={copyPrompt}><Sparkles size={17} /> 复制并开始训练</button>
-        </article>
-        <aside className="studio-aside">
-          <div className="live-topic">
-            <p className="eyebrow">TODAY'S FOCUS</p>
-            <h2>{topic?.name || '选择知识点'}</h2>
-            <p>{topic?.module}</p>
-            <div className="topic-orbit">
-              <span>Lv{topic?.mastery ?? 0}</span>
-              <i /><i /><i />
+          <div className="builder-section">
+            <div><span className="builder-index">02</span><h3>选择关卡强度</h3></div>
+            <div className="difficulty-picker">
+              <button className={difficulty === 'beginner' ? 'active' : ''} onClick={() => setDifficulty('beginner')}><BookOpen /><strong>理解入门</strong><small>定义、动机、机制</small></button>
+              <button className={difficulty === 'interview' ? 'active' : ''} onClick={() => setDifficulty('interview')}><MessageSquareText /><strong>面试实战</strong><small>表达、场景、权衡</small></button>
+              <button className={difficulty === 'deep' ? 'active' : ''} onClick={() => setDifficulty('deep')}><BrainCircuit /><strong>高级深挖</strong><small>故障、规模、选型</small></button>
             </div>
-            <MasteryDots value={topic?.mastery ?? 0} />
           </div>
-          <div className="training-rules">
-            <h3>训练规则</h3>
-            <p><span>1</span>先独立作答，不偷看答案</p>
-            <p><span>2</span>至少承受一次面试官追问</p>
-            <p><span>3</span>用工程案例证明你真的做过</p>
+          <div className="builder-options">
+            <label><span>所属模块</span><input value={module} onChange={(event) => setModule(event.target.value)} /></label>
+            <div><span>闯关数量</span><div className="count-picker">{[3, 5, 7].map((count) => <button className={questionCount === count ? 'active' : ''} key={count} onClick={() => setQuestionCount(count)}>{count} 关</button>)}</div></div>
           </div>
-          <button className="ghost-button wide" onClick={onImport}><Upload size={17} /> 训练结束，导入结算单</button>
+          {error && <p className="form-error">{error}</p>}
+          <button className="primary-button launch-quest" disabled={!goal.trim()} onClick={() => void startChallenge()}>
+            <Swords size={20} /> 生成关卡，开始挑战
+          </button>
+        </article>
+        <aside className="quest-preview">
+          <p className="eyebrow">YOUR QUEST</p>
+          <div className="preview-emblem"><Swords /></div>
+          <h2>{goal.trim() || '等待选择目标'}</h2>
+          <p>{goal.trim() ? 'AI 将沿着这条路线验证你的真实掌握度。' : '写下目标后，这里会生成你的专属挑战路线。'}</p>
+          <div className="preview-route">
+            {['概念入口', '机制迷宫', '工程关卡', '权衡试炼', '终极追问'].slice(0, questionCount === 3 ? 3 : 5).map((item, index) => (
+              <div key={item}><span>{index + 1}</span><strong>{item}</strong><i /></div>
+            ))}
+          </div>
+          <button className="config-link" onClick={() => setShowConfig((current) => !current)}><Settings2 size={15} /> {aiStatus?.configured ? '更换 AI 模型' : '连接 AI，开启个性化出题'}</button>
         </aside>
       </section>
+      {showConfig && (
+        <section className="ai-config-card">
+          <div><span><Bot /></span><div><h2>连接 OpenAI 兼容接口</h2><p>密钥只保存在 E 盘，并仅用于请求你填写的 AI 接口，不会进入 GitHub。</p></div></div>
+          <div className="config-fields">
+            <label><span>接口地址</span><input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} /></label>
+            <label><span>模型名称</span><input value={model} onChange={(event) => setModel(event.target.value)} /></label>
+            <label><span>API Key</span><input type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder={aiStatus?.configured ? '输入新 Key 以替换当前配置' : 'sk-...'} /></label>
+            <button className="primary-button" disabled={!baseUrl || !model || !apiKey || busy} onClick={() => void saveConfig()}>{busy ? '保存中...' : '保存并启用 AI'}</button>
+          </div>
+        </section>
+      )}
     </div>
   )
 }
 
-function LogsPage({ sessions }: { sessions: Session[] }) {
+function LogsPage({
+  sessions,
+  onDelete,
+}: {
+  sessions: Session[]
+  onDelete: (session: Session) => Promise<void>
+}) {
   const [filter, setFilter] = useState('全部')
   const modules = ['全部', ...new Set(sessions.map((session) => session.module))]
   const visible = filter === '全部' ? sessions : sessions.filter((session) => session.module === filter)
@@ -762,6 +1136,15 @@ function LogsPage({ sessions }: { sessions: Session[] }) {
                       {session.weakPoints.length > 0 && <div className="weak-note"><Target size={15} /><span>待加强：{session.weakPoints.join('、')}</span></div>}
                     </div>
                     <div className="xp-ticket">+{session.xp}<small>XP</small></div>
+                    <button
+                      className="session-delete"
+                      onClick={() => void onDelete(session)}
+                      aria-label={`删除 ${session.topicName} 学习记录`}
+                      title="删除这条记录"
+                    >
+                      <Trash2 size={15} />
+                      <span>删除</span>
+                    </button>
                   </article>
                 ))}
               </div>
@@ -779,10 +1162,12 @@ function SafetyPage({
   health,
   refresh,
   setToast,
+  onImport,
 }: {
   health: Health | null
   refresh: () => Promise<void>
   setToast: (message: string) => void
+  onImport: () => void
 }) {
   const restoreFile = async (file?: File) => {
     if (!file) return
@@ -819,6 +1204,7 @@ function SafetyPage({
       <section className="vault-actions">
         <div><h2>维护操作</h2><p>建议每月额外下载一次完整备份。</p></div>
         <div>
+          <button className="ghost-button" onClick={onImport}><Upload size={17} /> 导入 Skill 结算</button>
           <button className="ghost-button" onClick={createBackup}><HardDriveDownload size={17} /> 创建快照</button>
           <a className="ghost-button" href="/api/export" download><Download size={17} /> 导出全部</a>
           <label className="ghost-button file-button"><ArchiveRestore size={17} /> 恢复备份<input type="file" accept=".json,application/json" onChange={(event) => void restoreFile(event.target.files?.[0])} /></label>

@@ -1,4 +1,12 @@
-import type { DashboardData, Health, Session, Topic } from './types'
+import type {
+  AIStatus,
+  Challenge,
+  DashboardData,
+  Evaluation,
+  Health,
+  Session,
+  Topic,
+} from './types'
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const response = await fetch(url, {
@@ -40,6 +48,39 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(update),
     }),
+  deleteTopic: (id: string) =>
+    request<{ deleted: boolean }>(`/api/topics/${id}`, { method: 'DELETE' }),
+  deleteSession: (id: string) =>
+    request<{ deleted: boolean }>(`/api/sessions/${id}`, { method: 'DELETE' }),
+  aiStatus: () => request<AIStatus>('/api/ai/status'),
+  saveAIConfig: (config: { baseUrl: string; apiKey: string; model: string }) =>
+    request<AIStatus>('/api/ai/config', {
+      method: 'PUT',
+      body: JSON.stringify(config),
+    }),
+  generateChallenge: (input: {
+    topic: string
+    module: string
+    difficulty: 'beginner' | 'interview' | 'deep'
+    questionCount: number
+  }) =>
+    request<Challenge>('/api/ai/challenges', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  evaluateAnswer: (input: {
+    topic: string
+    module: string
+    difficulty: 'beginner' | 'interview' | 'deep'
+    question: string
+    goal: string
+    expectedPoints: string[]
+    answer: string
+  }) =>
+    request<Evaluation>('/api/ai/evaluate', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
   backup: () =>
     request<{ latestPath: string; dailyPath: string }>('/api/backups', {
       method: 'POST',
@@ -50,4 +91,3 @@ export const api = {
       body: JSON.stringify(snapshot),
     }),
 }
-
