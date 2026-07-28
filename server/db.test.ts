@@ -76,3 +76,36 @@ test('round-trips a full export without losing records', () => {
   rmSync(secondRoot, { recursive: true, force: true })
 })
 
+test('deletes sessions and topics while preserving database integrity', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'interview-copilot-delete-'))
+  const db = new LearningDatabase(path.join(root, 'data'), path.join(root, 'backups'))
+  const created = db.importSkillRecord({
+    version: '1.0',
+    mode: 'learn',
+    topic: {
+      name: '临时测试主题',
+      module: '测试',
+      importance: 3,
+      masteryBefore: 0,
+      masteryAfter: 1,
+    },
+    session: {
+      durationMinutes: 10,
+      summary: '用于删除测试。',
+      mastered: [],
+      weakPoints: [],
+      nextTopic: '',
+    },
+  })
+
+  assert.equal(db.deleteSession(created.sessionId), true)
+  assert.equal(db.sessions().length, 0)
+  assert.equal(db.deleteTopic(created.topicId), true)
+  assert.equal(
+    db.topics().some((topic) => topic.id === created.topicId),
+    false,
+  )
+  assert.equal(db.health().ok, true)
+  db.close()
+  rmSync(root, { recursive: true, force: true })
+})

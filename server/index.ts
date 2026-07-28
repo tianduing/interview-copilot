@@ -3,20 +3,33 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import express from 'express'
 import { z } from 'zod'
+import {
+  AIChallengeService,
+  challengeRequestSchema,
+  evaluationRequestSchema,
+} from './ai.js'
 import { LearningDatabase } from './db.js'
 
 const moduleDir = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = existsSync(path.join(process.cwd(), 'package.json'))
   ? process.cwd()
   : path.resolve(moduleDir, '..', '..')
+const preferredStorageRoot =
+  process.platform === 'win32' && existsSync('E:\\')
+    ? 'E:\\InterviewCopilotData'
+    : rootDir
+const storageRoot = path.resolve(
+  process.env.INTERVIEW_COPILOT_STORAGE_ROOT ?? preferredStorageRoot,
+)
 const dataDir = path.resolve(
-  process.env.INTERVIEW_COPILOT_DATA_DIR ?? path.join(rootDir, 'data'),
+  process.env.INTERVIEW_COPILOT_DATA_DIR ?? path.join(storageRoot, 'data'),
 )
 const backupDir = path.resolve(
-  process.env.INTERVIEW_COPILOT_BACKUP_DIR ?? path.join(rootDir, 'backups'),
+  process.env.INTERVIEW_COPILOT_BACKUP_DIR ?? path.join(storageRoot, 'backups'),
 )
 const port = Number(process.env.PORT ?? 8787)
 const db = new LearningDatabase(dataDir, backupDir)
+const ai = new AIChallengeService(storageRoot)
 const app = express()
 
 app.disable('x-powered-by')
@@ -63,9 +76,37 @@ app.patch('/api/topics/:id', (request, response) => {
   response.status(updated ? 200 : 404).json({ updated })
 })
 
+app.delete('/api/topics/:id', (request, response) => {
+  const deleted = db.deleteTopic(request.params.id)
+  response.status(deleted ? 200 : 404).json({ deleted })
+})
+
+app.delete('/api/sessions/:id', (request, response) => {
+  const deleted = db.deleteSession(request.params.id)
+  response.status(deleted ? 200 : 404).json({ deleted })
+})
+
 app.post('/api/skill-records', (request, response) => {
   const result = db.importSkillRecord(request.body)
   response.status(201).json(result)
+})
+
+app.get('/api/ai/status', (_request, response) => {
+  response.json(ai.status())
+})
+
+app.put('/api/ai/config', (request, response) => {
+  response.json(ai.saveConfig(request.body))
+})
+
+app.post('/api/ai/challenges', async (request, response) => {
+  const input = challengeRequestSchema.parse(request.body)
+  response.status(201).json(await ai.generateChallenge(input))
+})
+
+app.post('/api/ai/evaluate', async (request, response) => {
+  const input = evaluationRequestSchema.parse(request.body)
+  response.json(await ai.evaluate(input))
 })
 
 app.get('/api/export', (_request, response) => {

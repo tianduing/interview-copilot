@@ -59,3 +59,36 @@ export interface Health {
   latestBackup: string
 }
 
+export interface AIStatus {
+  configured: boolean
+  baseUrl: string
+  model: string
+  configPath: string
+}
+
+export interface ChallengeQuestion {
+  id: string
+  question: string
+  goal: string
+  hint: string
+  expectedPoints: string[]
+}
+
+export interface Challenge {
+  title: string
+  topic: string
+  module: string
+  briefing: string
+  questions: ChallengeQuestion[]
+  source: 'ai' | 'offline'
+}
+
+export interface Evaluation {
+  score: number
+  verdict: string
+  strengths: string[]
+  gaps: string[]
+  betterAnswer: string
+  followUp: string
+  source: 'ai' | 'offline'
+}

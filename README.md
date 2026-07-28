@@ -5,12 +5,16 @@
 ## 核心能力
 
 - 今日三项高回报学习任务
+- 输入任意学习目标，自动生成 3/5/7 关递进题目
+- 逐题作答、即时反馈、自动结算经验和掌握度
+- 未配置模型时可使用本地基础关卡，配置 OpenAI 兼容接口后启用 AI 个性化出题
 - 0–5 级、基于作答证据的知识地图
 - 学习、闭卷、面试、复习四种训练模式
 - 可导入 Skill 生成的标准学习结算单
 - SQLite 持久化，关闭浏览器后记录仍然存在
 - 每次修改自动生成 JSON 快照，并保留最近 30 天每日备份
 - 完整数据导出与恢复
+- 知识点与单次学习记录均可独立删除
 - 不需要云数据库，不需要把个人学习记录提交到 GitHub
 
 ## 本机启动
@@ -33,13 +37,28 @@ npm start
 
 然后访问 `http://127.0.0.1:8787`。
 
+### Windows 开机自动运行
+
+完成生产构建后，可以为当前 Windows 用户安装自动启动任务：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\install-autostart.ps1
+```
+
+该任务会在登录后以隐藏窗口启动本地服务；如果服务异常退出，会每分钟重试，最多 5 次。需要取消时运行：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-autostart.ps1
+```
+
 ## 数据不会放在哪里
 
-所有个人数据默认只存放在：
+Windows 上所有个人数据默认只存放在 E 盘：
 
-- `data/interview-copilot.sqlite`：主数据库
-- `backups/latest.json`：最后一次有效快照
-- `backups/daily-YYYY-MM-DD.json`：最近 30 天的每日快照
+- `E:\InterviewCopilotData\data\interview-copilot.sqlite`：主数据库
+- `E:\InterviewCopilotData\backups\latest.json`：最后一次有效快照
+- `E:\InterviewCopilotData\backups\daily-YYYY-MM-DD.json`：最近 30 天的每日快照
+- `E:\InterviewCopilotData\ai-config.json`：可选的本地 AI 接口配置
 
 `data/` 和 `backups/` 已被 `.gitignore` 排除，因此推送源码不会意外公开面试记录。
 
@@ -57,6 +76,18 @@ Skill 位于 [`skill/interview-copilot`](skill/interview-copilot)。将这个目
 ```
 
 训练结束后，把 `<learning_record>` 中的 JSON 粘贴到网页的“导入学习结算”窗口。
+
+## AI 闯关
+
+点击侧边栏或首页的“开始 AI 闯关”，输入想学的内容即可直接生成关卡。没有配置 API 时使用本地基础出题和评测；在闯关页连接任意 OpenAI 兼容接口后，会自动生成针对主题、难度和既有知识的个性化题目。
+
+API Key 只保存在 E 盘的本地配置文件中，不会进入 Git 仓库。也可以通过环境变量配置：
+
+```text
+OPENAI_BASE_URL=https://api.openai.com/v1
+OPENAI_API_KEY=...
+OPENAI_MODEL=gpt-5-mini
+```
 
 ## 质量检查
 
@@ -79,6 +110,7 @@ docker compose up -d --build
 ```text
 server/                 本地 API、SQLite、自动备份与恢复
 src/                    React 学习界面
+scripts/                Windows 自动启动与本地服务脚本
 skill/interview-copilot Codex Skill v2
 data/                   本机数据库（不提交）
 backups/                自动快照（不提交）
@@ -88,4 +120,3 @@ backups/                自动快照（不提交）
 ## License
 
 [MIT](LICENSE)
-
